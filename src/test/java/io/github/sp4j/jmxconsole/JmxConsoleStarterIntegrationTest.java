@@ -29,11 +29,11 @@ class JmxConsoleStarterIntegrationTest {
 
         mockMvc.perform(get("/jmx-console/index.html"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("JConsole")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("JMX Console")));
 
         mockMvc.perform(get("/jmx-console/styles.css"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString(".window")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(".app")));
     }
 
     @Test

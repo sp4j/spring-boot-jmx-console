@@ -1,15 +1,13 @@
 (function () {
     const tabs = document.getElementById("tabs");
-    const refreshSelect = document.getElementById("refresh-rate");
+    const refreshButton = document.getElementById("refresh-btn");
     const historySelect = document.getElementById("history-length");
     const connectionStatus = document.getElementById("connection-status");
     const lastUpdate = document.getElementById("last-update");
 
     const state = {
         activeTab: "overview",
-        refreshMs: Number(refreshSelect.value),
         maxHistoryPoints: Number(historySelect.value),
-        timer: null,
         selectedThreadId: null,
         threadsSort: {key: "cpuTimeNs", direction: "desc"},
         memorySort: {key: "used", direction: "desc"},
@@ -34,9 +32,11 @@
         setActiveTab(button.dataset.tab);
     });
 
-    refreshSelect.addEventListener("change", function () {
-        state.refreshMs = Number(refreshSelect.value);
-        scheduleRefresh();
+    refreshButton.addEventListener("click", function () {
+        if (state.activeTab === "mbeans") {
+            state.mbeans = null;
+        }
+        renderActiveTab();
     });
 
     historySelect.addEventListener("change", function () {
@@ -53,16 +53,7 @@
         document.querySelectorAll(".tab-panel").forEach(function (panel) {
             panel.classList.toggle("active", panel.id === "tab-" + tabName);
         });
-        renderActiveTab().finally(scheduleRefresh);
-    }
-
-    function scheduleRefresh() {
-        if (state.timer) {
-            clearTimeout(state.timer);
-        }
-        state.timer = setTimeout(function () {
-            renderActiveTab().finally(scheduleRefresh);
-        }, state.refreshMs);
+        renderActiveTab();
     }
 
     async function renderActiveTab() {
@@ -138,7 +129,7 @@
 
         const panel = document.getElementById("tab-memory");
         panel.innerHTML =
-            "<div class='actions'><button id='gc-btn'>Perform GC</button><span class='muted'>Forces local JVM garbage collection (same as JConsole action).</span></div>" +
+            "<div class='actions'><button id='gc-btn'>Perform GC</button><span class='muted'>Forces local JVM garbage collection.</span></div>" +
             "<div class='grid-two'>" +
             memoryPanel("Heap", data.heap) +
             memoryPanel("Non-Heap", data.nonHeap) +
@@ -192,8 +183,7 @@
 
         const panel = document.getElementById("tab-threads");
         panel.innerHTML =
-            "<div class='panel'><h3>Thread Count Timeline</h3><canvas id='threads-chart' class='chart'></canvas></div>" +
-            "<div class='grid-main'>" +
+            "<div class='grid-main threads-layout'>" +
             "<div class='panel'>" +
             "<h3>Threads</h3>" +
             "<div class='table-scroll'><table><thead><tr>" +
@@ -219,11 +209,16 @@
                 "<td>" + (thread.daemon ? "yes" : "no") + "</td>";
             tr.style.cursor = "pointer";
             if (thread.id === state.selectedThreadId) {
-                tr.style.background = "#e5efff";
+                tr.classList.add("thread-row-selected");
             }
-            tr.addEventListener("click", function () {
+            tr.addEventListener("click", async function () {
                 state.selectedThreadId = thread.id;
-                renderThreads();
+                body.querySelectorAll("tr").forEach(function (rowEl) {
+                    rowEl.classList.remove("thread-row-selected");
+                });
+                tr.classList.add("thread-row-selected");
+                const details = await fetchJson("/jmx-console/api/threads/" + state.selectedThreadId);
+                renderThreadDetails(details);
             });
             body.appendChild(tr);
         });
@@ -235,7 +230,6 @@
             const details = await fetchJson("/jmx-console/api/threads/" + state.selectedThreadId);
             renderThreadDetails(details);
         }
-        drawChart("threads-chart", [{color: "#16a34a", points: state.history.threadCount}]);
     }
 
     function renderThreadDetails(thread) {
@@ -310,7 +304,7 @@
     }
 
     async function renderMBeans() {
-        if (!state.mbeans || Math.random() < 0.2) {
+        if (!state.mbeans) {
             state.mbeans = await fetchJson("/jmx-console/api/mbeans");
         }
         const panel = document.getElementById("tab-mbeans");

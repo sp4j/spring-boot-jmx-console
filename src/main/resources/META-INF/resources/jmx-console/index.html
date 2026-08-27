@@ -3,21 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>JConsole</title>
+    <title>JMX Console</title>
     <link rel="stylesheet" href="/jmx-console/styles.css">
 </head>
 <body>
-<div class="window">
-    <div class="window-titlebar">
-        <div class="window-title">JConsole: Local Process</div>
-        <div class="window-actions">
-            <label for="refresh-rate">Refresh:</label>
-            <select id="refresh-rate">
-                <option value="1000">1s</option>
-                <option value="2000" selected>2s</option>
-                <option value="5000">5s</option>
-                <option value="10000">10s</option>
-            </select>
+<div class="app">
+    <header class="header">
+        <div class="header-logo">JMX Console</div>
+        <div class="header-actions">
+            <button id="refresh-btn" type="button">Refresh</button>
             <label for="history-length">History:</label>
             <select id="history-length">
                 <option value="30">30</option>
@@ -26,7 +20,7 @@
                 <option value="240">240</option>
             </select>
         </div>
-    </div>
+    </header>
 
     <nav id="tabs" class="tab-strip">
         <button data-tab="overview" class="active">Overview</button>
@@ -47,7 +41,7 @@
     </main>
 
     <footer class="status-bar">
-        <span id="connection-status">Connected to current JVM</span>
+        <span id="connection-status">Ready</span>
         <span id="last-update">Last update: -</span>
     </footer>
 </div>

@@ -43,7 +43,7 @@ public class JmxConsoleApiController {
     }
 
     @GetMapping("/threads/{threadId}")
-    public Map<String, Object> threadDetails(@PathVariable long threadId) {
+    public Map<String, Object> threadDetails(@PathVariable("threadId") long threadId) {
         return service.threadDetails(threadId);
     }
 
@@ -53,7 +53,7 @@ public class JmxConsoleApiController {
     }
 
     @PostMapping("/classes/verbose/{enabled}")
-    public ResponseEntity<Map<String, Object>> setClassVerbose(@PathVariable boolean enabled) {
+    public ResponseEntity<Map<String, Object>> setClassVerbose(@PathVariable("enabled") boolean enabled) {
         return ResponseEntity.ok(service.setClassLoadingVerbose(enabled));
     }
 
@@ -68,27 +68,27 @@ public class JmxConsoleApiController {
     }
 
     @GetMapping("/mbeans/{objectName}")
-    public Map<String, Object> mbeanDetails(@PathVariable String objectName) {
+    public Map<String, Object> mbeanDetails(@PathVariable("objectName") String objectName) {
         return service.mbeanDetails(objectName);
     }
 
     @GetMapping("/mbeans/{objectName}/attributes/{attribute}")
-    public Map<String, Object> attributeValue(@PathVariable String objectName, @PathVariable String attribute) {
+    public Map<String, Object> attributeValue(@PathVariable("objectName") String objectName, @PathVariable("attribute") String attribute) {
         return service.readAttribute(objectName, attribute);
     }
 
     @PostMapping("/mbeans/{objectName}/attributes/{attribute}")
     public ResponseEntity<Map<String, Object>> writeAttribute(
-            @PathVariable String objectName,
-            @PathVariable String attribute,
+            @PathVariable("objectName") String objectName,
+            @PathVariable("attribute") String attribute,
             @RequestBody AttributeWriteRequest request) {
         return ResponseEntity.ok(service.writeAttribute(objectName, attribute, request));
     }
 
     @PostMapping("/mbeans/{objectName}/operations/{operation}")
     public ResponseEntity<Map<String, Object>> invokeOperation(
-            @PathVariable String objectName,
-            @PathVariable String operation,
+            @PathVariable("objectName") String objectName,
+            @PathVariable("operation") String operation,
             @RequestBody OperationInvokeRequest request) {
         return ResponseEntity.ok(service.invokeOperation(objectName, operation, request));
     }
