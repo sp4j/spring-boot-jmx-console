@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JConsole</title>
+    <link rel="stylesheet" href="/jmx-console/styles.css">
+</head>
+<body>
+<div class="window">
+    <div class="window-titlebar">
+        <div class="window-title">JConsole: Local Process</div>
+        <div class="window-actions">
+            <label for="refresh-rate">Refresh:</label>
+            <select id="refresh-rate">
+                <option value="1000">1s</option>
+                <option value="2000" selected>2s</option>
+                <option value="5000">5s</option>
+                <option value="10000">10s</option>
+            </select>
+            <label for="history-length">History:</label>
+            <select id="history-length">
+                <option value="30">30</option>
+                <option value="60" selected>60</option>
+                <option value="120">120</option>
+                <option value="240">240</option>
+            </select>
+        </div>
+    </div>
+
+    <nav id="tabs" class="tab-strip">
+        <button data-tab="overview" class="active">Overview</button>
+        <button data-tab="memory">Memory</button>
+        <button data-tab="threads">Threads</button>
+        <button data-tab="classes">Classes</button>
+        <button data-tab="vm-summary">VM Summary</button>
+        <button data-tab="mbeans">MBeans</button>
+    </nav>
+
+    <main class="workspace">
+        <section id="tab-overview" class="tab-panel active"></section>
+        <section id="tab-memory" class="tab-panel"></section>
+        <section id="tab-threads" class="tab-panel"></section>
+        <section id="tab-classes" class="tab-panel"></section>
+        <section id="tab-vm-summary" class="tab-panel"></section>
+        <section id="tab-mbeans" class="tab-panel"></section>
+    </main>
+
+    <footer class="status-bar">
+        <span id="connection-status">Connected to current JVM</span>
+        <span id="last-update">Last update: -</span>
+    </footer>
+</div>
+
+<script src="/jmx-console/app.js"></script>
+</body>
+</html>
+
