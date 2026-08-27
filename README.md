@@ -1,6 +1,8 @@
-# spring-boot-jmx-console-starter
+# spring-boot-jmx-console
 
 Spring Boot starter that adds a built-in JMX web console at `/jmx-console`.
+
+Supports Spring Boot 2.x and 3.x auto-configuration.
 
 ## What it provides
 
@@ -18,7 +20,7 @@ Add dependency:
 ```xml
 <dependency>
   <groupId>io.github.sp4j</groupId>
-  <artifactId>spring-boot-jmx-console-starter</artifactId>
+  <artifactId>spring-boot-jmx-console</artifactId>
   <version>0.1.0-SNAPSHOT</version>
 </dependency>
 ```
@@ -26,6 +28,12 @@ Add dependency:
 Run your Spring Boot app and open:
 
 - `http://localhost:8080/jmx-console`
+
+If you consume a local `-SNAPSHOT`, install this module first:
+
+```bash
+mvn clean install
+```
 
 ## Local development
 
@@ -48,4 +56,5 @@ Then open `http://localhost:8080/jmx-console`.
 - This project surfaces JMX runtime and MBean data from `ManagementFactory.getPlatformMBeanServer()`.
 - Runtime actions available from UI/API include `Perform GC` and class loading verbose toggle.
 - Some MBean attributes and operations may require argument type hints (supported by API payload fields).
+- If your host app uses Spring Security, allow `/jmx-console/**` and `/jmx-console/api/**`.
 

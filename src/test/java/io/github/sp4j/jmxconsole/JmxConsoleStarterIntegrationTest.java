@@ -30,6 +30,10 @@ class JmxConsoleStarterIntegrationTest {
         mockMvc.perform(get("/jmx-console/index.html"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("JConsole")));
+
+        mockMvc.perform(get("/jmx-console/styles.css"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(".window")));
     }
 
     @Test
