@@ -237,9 +237,18 @@ public class JmxConsoleService {
         result.put("garbageCollectors", gcs);
 
         Map<String, String> props = new TreeMap<String, String>(runtimeMXBean.getSystemProperties());
+        Map<String, String> envVars = new TreeMap<String, String>(System.getenv());
+        Map<String, String> filteredSpringProps = new TreeMap<String, String>();
+        for (Map.Entry<String, String> entry : springProperties.entrySet()) {
+            String key = entry.getKey();
+            if (props.containsKey(key) || envVars.containsKey(key)) {
+                continue;
+            }
+            filteredSpringProps.put(key, entry.getValue());
+        }
         result.put("systemProperties", props);
-        result.put("environmentVariables", new TreeMap<String, String>(System.getenv()));
-        result.put("springProperties", new TreeMap<String, String>(springProperties));
+        result.put("environmentVariables", envVars);
+        result.put("springProperties", filteredSpringProps);
         return result;
     }
 
