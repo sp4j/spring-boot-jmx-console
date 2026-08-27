@@ -14,6 +14,7 @@
         memorySort: {key: "used", direction: "desc"},
         selectedMBean: null,
         mbeans: null,
+        mbeansPaneWidthPx: null,
         mbeanFilter: "",
         mbeanExpanded: {},
         history: {
@@ -351,16 +352,23 @@
         }
         const panel = document.getElementById("tab-mbeans");
         panel.innerHTML =
-            "<div class='grid-main'>" +
-            "<div class='panel'>" +
+            "<div class='mbeans-layout' id='mbeans-layout'>" +
+            "<div class='panel mbeans-left' id='mbeans-left-panel'>" +
             "<div class='actions'><input id='mbean-filter' placeholder='Filter by ObjectName' value='" + escapeAttr(state.mbeanFilter) + "'></div>" +
             "<div id='mbeans-tree' class='mbeans-tree'></div>" +
             "</div>" +
-            "<div class='panel'>" +
+            "<div id='mbeans-splitter' class='mbeans-splitter' role='separator' aria-orientation='vertical' aria-label='Resize MBeans panels'></div>" +
+            "<div class='panel mbeans-right'>" +
             "<h3>MBean Details</h3>" +
             "<div id='mbean-details' class='thread-detail'>Select MBean node from the tree.</div>" +
             "</div>" +
             "</div>";
+
+        const mbeansLeftPanel = document.getElementById("mbeans-left-panel");
+        if (state.mbeansPaneWidthPx && mbeansLeftPanel) {
+            mbeansLeftPanel.style.flex = "0 0 " + state.mbeansPaneWidthPx + "px";
+        }
+        initMBeansSplitter();
 
         document.getElementById("mbean-filter").addEventListener("input", function (event) {
             state.mbeanFilter = event.target.value;
@@ -371,6 +379,38 @@
         if (state.selectedMBean) {
             await loadMBeanDetails(state.selectedMBean);
         }
+    }
+
+    function initMBeansSplitter() {
+        const splitter = document.getElementById("mbeans-splitter");
+        const leftPanel = document.getElementById("mbeans-left-panel");
+        const layout = document.getElementById("mbeans-layout");
+        if (!splitter || !leftPanel || !layout) {
+            return;
+        }
+
+        splitter.addEventListener("mousedown", function (event) {
+            event.preventDefault();
+            const layoutRect = layout.getBoundingClientRect();
+            const minLeft = 260;
+            const minRight = 320;
+
+            function onMouseMove(moveEvent) {
+                const maxLeft = Math.max(minLeft, layoutRect.width - minRight - splitter.offsetWidth);
+                const desired = moveEvent.clientX - layoutRect.left;
+                const next = Math.min(Math.max(desired, minLeft), maxLeft);
+                state.mbeansPaneWidthPx = Math.round(next);
+                leftPanel.style.flex = "0 0 " + state.mbeansPaneWidthPx + "px";
+            }
+
+            function onMouseUp() {
+                window.removeEventListener("mousemove", onMouseMove);
+                window.removeEventListener("mouseup", onMouseUp);
+            }
+
+            window.addEventListener("mousemove", onMouseMove);
+            window.addEventListener("mouseup", onMouseUp);
+        });
     }
 
     function renderMBeansTree(domains) {
