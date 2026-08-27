@@ -35,6 +35,10 @@ class JmxConsoleStarterIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(forwardedUrl("/jmx-console/index.html"));
 
+        mockMvc.perform(get("/jmx-console/mbeans").param("bean", "java.lang:type=OperatingSystem"))
+                .andExpect(status().isOk())
+                .andExpect(forwardedUrl("/jmx-console/index.html"));
+
         mockMvc.perform(get("/jmx-console/styles.css"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(".app")));

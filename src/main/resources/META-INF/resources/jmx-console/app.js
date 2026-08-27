@@ -55,6 +55,12 @@
         const tab = tabNames.indexOf(tabName) >= 0 ? tabName : "overview";
         const updateHistory = !options || options.updateHistory !== false;
         state.activeTab = tab;
+        if (tab === "mbeans") {
+            const locationBean = resolveMBeanFromLocation();
+            if (locationBean) {
+                state.selectedMBean = locationBean;
+            }
+        }
         document.querySelectorAll("#tabs button").forEach(function (btn) {
             btn.classList.toggle("active", btn.dataset.tab === tab);
         });
@@ -68,10 +74,26 @@
     }
 
     function updateLocationForTab(tabName) {
-        const targetPath = "/jmx-console/" + tabName;
-        if (window.location.pathname !== targetPath) {
-            window.history.pushState({tab: tabName}, "", targetPath);
+        const targetUrl = buildLocationForTab(tabName);
+        if (window.location.pathname + window.location.search !== targetUrl) {
+            window.history.pushState({tab: tabName, bean: state.selectedMBean || null}, "", targetUrl);
         }
+    }
+
+    function updateLocationForMBean(beanName) {
+        state.selectedMBean = beanName;
+        const targetUrl = buildLocationForTab("mbeans", beanName);
+        if (window.location.pathname + window.location.search !== targetUrl) {
+            window.history.pushState({tab: "mbeans", bean: beanName}, "", targetUrl);
+        }
+    }
+
+    function buildLocationForTab(tabName, beanName) {
+        const basePath = "/jmx-console/" + tabName;
+        if (tabName === "mbeans" && beanName) {
+            return basePath + "?bean=" + encodeURIComponent(beanName);
+        }
+        return basePath;
     }
 
     function resolveTabFromLocation() {
@@ -87,6 +109,12 @@
             }
         }
         return "overview";
+    }
+
+    function resolveMBeanFromLocation() {
+        const params = new URLSearchParams(window.location.search || "");
+        const bean = params.get("bean");
+        return bean ? bean : null;
     }
 
     async function renderActiveTab() {
@@ -395,7 +423,7 @@
             item.className = "mbeans-list-item" + (state.selectedMBean === canonicalName ? " active" : "");
             item.textContent = canonicalName;
             item.addEventListener("click", function () {
-                state.selectedMBean = canonicalName;
+                updateLocationForMBean(canonicalName);
                 renderMBeansList(canonicalNames);
                 loadMBeanDetails(canonicalName);
             });
