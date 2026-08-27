@@ -370,15 +370,50 @@
         }
         initMBeansSplitter();
 
+        const mbeanNames = flattenMBeanNames(state.mbeans && state.mbeans.domains ? state.mbeans.domains : {});
         document.getElementById("mbean-filter").addEventListener("input", function (event) {
             state.mbeanFilter = event.target.value;
-            renderMBeans();
+            renderMBeansList(mbeanNames);
         });
 
-        renderMBeansTree(state.mbeans && state.mbeans.domains ? state.mbeans.domains : {});
+        renderMBeansList(mbeanNames);
         if (state.selectedMBean) {
             await loadMBeanDetails(state.selectedMBean);
         }
+    }
+
+    function renderMBeansList(canonicalNames) {
+        const listRoot = document.getElementById("mbeans-tree");
+        listRoot.innerHTML = "";
+        const filter = (state.mbeanFilter || "").toLowerCase();
+
+        canonicalNames.filter(function (name) {
+            return !filter || name.toLowerCase().indexOf(filter) >= 0;
+        }).forEach(function (canonicalName) {
+            const item = document.createElement("button");
+            item.type = "button";
+            item.className = "mbeans-list-item" + (state.selectedMBean === canonicalName ? " active" : "");
+            item.textContent = canonicalName;
+            item.addEventListener("click", function () {
+                state.selectedMBean = canonicalName;
+                renderMBeansList(canonicalNames);
+                loadMBeanDetails(canonicalName);
+            });
+            listRoot.appendChild(item);
+        });
+    }
+
+    function flattenMBeanNames(domains) {
+        const names = [];
+        Object.keys(domains || {}).forEach(function (domain) {
+            (domains[domain] || []).forEach(function (name) {
+                names.push(name);
+            });
+        });
+        names.sort(function (a, b) {
+            return a.localeCompare(b);
+        });
+        return names;
     }
 
     function initMBeansSplitter() {
@@ -413,87 +448,6 @@
         });
     }
 
-    function renderMBeansTree(domains) {
-        const treeRoot = document.getElementById("mbeans-tree");
-        treeRoot.innerHTML = "";
-        const filter = (state.mbeanFilter || "").toLowerCase();
-
-        Object.keys(domains).sort().forEach(function (domain) {
-            const canonicalNames = (domains[domain] || []).filter(function (name) {
-                return !filter || name.toLowerCase().indexOf(filter) >= 0;
-            });
-            if (!canonicalNames.length) {
-                return;
-            }
-            const domainNode = createTreeNode(domain, "domain:" + domain, true);
-            const tree = buildObjectNameTree(canonicalNames);
-            renderObjectTreeChildren(tree, domainNode.children);
-            treeRoot.appendChild(domainNode.root);
-        });
-    }
-
-    function buildObjectNameTree(canonicalNames) {
-        const root = {};
-        canonicalNames.forEach(function (canonical) {
-            const idx = canonical.indexOf(":");
-            const props = idx >= 0 ? canonical.substring(idx + 1).split(",") : [];
-            let cursor = root;
-            props.forEach(function (part) {
-                if (!cursor[part]) {
-                    cursor[part] = {__children: {}};
-                }
-                cursor = cursor[part].__children;
-            });
-            cursor.__leaf = canonical;
-        });
-        return root;
-    }
-
-    function renderObjectTreeChildren(tree, container) {
-        Object.keys(tree).sort().forEach(function (key) {
-            if (key === "__leaf") {
-                const leaf = document.createElement("button");
-                leaf.className = "tree-select" + (state.selectedMBean === tree.__leaf ? " active" : "");
-                leaf.textContent = tree.__leaf;
-                leaf.addEventListener("click", function () {
-                    state.selectedMBean = tree.__leaf;
-                    loadMBeanDetails(tree.__leaf).then(function () {
-                        renderMBeans();
-                    });
-                });
-                container.appendChild(leaf);
-                return;
-            }
-            const node = createTreeNode(key, "node:" + key + ":" + Math.random(), false);
-            renderObjectTreeChildren(tree[key].__children, node.children);
-            container.appendChild(node.root);
-        });
-    }
-
-    function createTreeNode(label, key, openByDefault) {
-        const root = document.createElement("div");
-        root.className = "tree-node";
-        const rowNode = document.createElement("div");
-        rowNode.className = "tree-row";
-        const children = document.createElement("div");
-        const toggle = document.createElement("button");
-        toggle.className = "tree-toggle";
-        toggle.textContent = state.mbeanExpanded[key] || openByDefault ? "-" : "+";
-        children.className = "tree-children" + (state.mbeanExpanded[key] || openByDefault ? " open" : "");
-        toggle.addEventListener("click", function () {
-            const open = !children.classList.contains("open");
-            children.classList.toggle("open", open);
-            state.mbeanExpanded[key] = open;
-            toggle.textContent = open ? "-" : "+";
-        });
-        const name = document.createElement("span");
-        name.textContent = label;
-        rowNode.appendChild(toggle);
-        rowNode.appendChild(name);
-        root.appendChild(rowNode);
-        root.appendChild(children);
-        return {root: root, children: children};
-    }
 
     async function loadMBeanDetails(objectName) {
         const details = await fetchJson("/jmx-console/api/mbeans/" + encodeURIComponent(objectName));

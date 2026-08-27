@@ -317,11 +317,36 @@ pre {
 }
 
 .mbeans-tree {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
     max-height: 68vh;
     overflow: auto;
     border: 1px solid #313244;
     background: #1e1f22;
     padding: 4px;
+}
+
+.mbeans-list-item {
+    width: 100%;
+    border: 1px solid #313244;
+    border-radius: 4px;
+    background: #1e1f22;
+    color: #cdd6f4;
+    text-align: left;
+    padding: 5px 8px;
+    font-family: Menlo, Consolas, Monaco, monospace;
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.mbeans-list-item:hover {
+    background: #262638;
+}
+
+.mbeans-list-item.active {
+    background: #313244;
+    border-color: #cba6f7;
 }
 
 .mbeans-layout {
