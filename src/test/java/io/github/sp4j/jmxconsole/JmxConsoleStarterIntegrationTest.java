@@ -1,6 +1,7 @@
 package io.github.sp4j.jmxconsole;
 
 import io.github.sp4j.jmxconsole.test.TestApplication;
+import java.net.URLEncoder;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -82,6 +83,17 @@ class JmxConsoleStarterIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.environmentVariables").isMap())
                 .andExpect(jsonPath("$.springProperties").isMap());
+    }
+
+    @Test
+    void shouldEvaluateMBeanExpression() throws Exception {
+        String objectName = URLEncoder.encode("java.lang:type=Runtime", "UTF-8");
+        mockMvc.perform(post("/jmx-console/api/mbeans/" + objectName + "/evaluate")
+                        .contentType("application/json")
+                        .content("{\"expression\":\"bean.Name\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.value").isString())
+                .andExpect(jsonPath("$.value").isNotEmpty());
     }
 }
 

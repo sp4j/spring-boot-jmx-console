@@ -92,5 +92,25 @@ public class JmxConsoleApiController {
             @RequestBody OperationInvokeRequest request) {
         return ResponseEntity.ok(service.invokeOperation(objectName, operation, request));
     }
+
+    @PostMapping("/mbeans/{objectName}/evaluate")
+    public ResponseEntity<Map<String, Object>> evaluateExpression(
+            @PathVariable("objectName") String objectName,
+            @RequestBody EvaluateExpressionRequest request) {
+        String expression = request == null ? null : request.getExpression();
+        return ResponseEntity.ok(service.evaluateMBeanExpression(objectName, expression));
+    }
+
+    public static final class EvaluateExpressionRequest {
+        private String expression;
+
+        public String getExpression() {
+            return expression;
+        }
+
+        public void setExpression(String expression) {
+            this.expression = expression;
+        }
+    }
 }
 

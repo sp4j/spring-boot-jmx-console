@@ -15,6 +15,10 @@
         selectedMBean: null,
         mbeans: null,
         mbeansPaneWidthPx: null,
+        mbeansDetailsHeightPx: null,
+        mbeanEvalExpression: "bean.toString()",
+        mbeanEvalResult: "-",
+        mbeanEvalEditor: null,
         mbeanFilter: "",
         mbeanExpanded: {},
         history: {
@@ -35,6 +39,7 @@
     });
 
     window.addEventListener("popstate", function () {
+        state.selectedMBean = resolveMBeanFromLocation();
         setActiveTab(resolveTabFromLocation(), {updateHistory: false});
     });
 
@@ -378,6 +383,9 @@
         if (!state.mbeans) {
             state.mbeans = await fetchJson("/jmx-console/api/mbeans");
         }
+        if (!state.selectedMBean) {
+            state.selectedMBean = resolveMBeanFromLocation();
+        }
         const panel = document.getElementById("tab-mbeans");
         panel.innerHTML =
             "<div class='mbeans-layout' id='mbeans-layout'>" +
@@ -387,8 +395,19 @@
             "</div>" +
             "<div id='mbeans-splitter' class='mbeans-splitter' role='separator' aria-orientation='vertical' aria-label='Resize MBeans panels'></div>" +
             "<div class='panel mbeans-right'>" +
+            "<div class='mbeans-right-layout' id='mbeans-right-layout'>" +
+            "<div class='mbeans-details-pane' id='mbeans-details-pane'>" +
             "<h3>MBean Details</h3>" +
             "<div id='mbean-details' class='thread-detail'>Select MBean node from the tree.</div>" +
+            "</div>" +
+            "<div id='mbeans-right-splitter' class='mbeans-right-splitter' role='separator' aria-orientation='horizontal' aria-label='Resize MBean details and expression panes'></div>" +
+            "<div class='mbeans-eval-pane'>" +
+            "<h3>Evaluate Expression</h3>" +
+            "<div class='mbeans-eval-toolbar'><button id='mbean-eval-run-btn' type='button'>Run</button></div>" +
+            "<div class='mbeans-eval-editor-wrap'><textarea id='mbean-eval-editor'></textarea></div>" +
+            "<div id='mbean-eval-result' class='mbeans-eval-result mono'></div>" +
+            "</div>" +
+            "</div>" +
             "</div>" +
             "</div>";
 
@@ -397,6 +416,10 @@
             mbeansLeftPanel.style.flex = "0 0 " + state.mbeansPaneWidthPx + "px";
         }
         initMBeansSplitter();
+        initMBeansRightSplitter();
+        initMBeanEvalEditor();
+        setMBeanEvalResult(state.mbeanEvalResult);
+        document.getElementById("mbean-eval-run-btn").addEventListener("click", runMBeanExpression);
 
         const mbeanNames = flattenMBeanNames(state.mbeans && state.mbeans.domains ? state.mbeans.domains : {});
         document.getElementById("mbean-filter").addEventListener("input", function (event) {
@@ -476,6 +499,125 @@
         });
     }
 
+    function initMBeansRightSplitter() {
+        const splitter = document.getElementById("mbeans-right-splitter");
+        const detailsPane = document.getElementById("mbeans-details-pane");
+        const rightLayout = document.getElementById("mbeans-right-layout");
+        if (!splitter || !detailsPane || !rightLayout) {
+            return;
+        }
+
+        if (state.mbeansDetailsHeightPx) {
+            detailsPane.style.flex = "0 0 " + state.mbeansDetailsHeightPx + "px";
+        } else {
+            const defaultHeight = Math.max(180, Math.round(rightLayout.clientHeight * 0.6));
+            state.mbeansDetailsHeightPx = defaultHeight;
+            detailsPane.style.flex = "0 0 " + defaultHeight + "px";
+        }
+
+        splitter.addEventListener("mousedown", function (event) {
+            event.preventDefault();
+            const layoutRect = rightLayout.getBoundingClientRect();
+            const minTop = 180;
+            const minBottom = 180;
+
+            function onMouseMove(moveEvent) {
+                const maxTop = Math.max(minTop, layoutRect.height - minBottom - splitter.offsetHeight);
+                const desired = moveEvent.clientY - layoutRect.top;
+                const next = Math.min(Math.max(desired, minTop), maxTop);
+                state.mbeansDetailsHeightPx = Math.round(next);
+                detailsPane.style.flex = "0 0 " + state.mbeansDetailsHeightPx + "px";
+                if (state.mbeanEvalEditor && typeof state.mbeanEvalEditor.refresh === "function") {
+                    state.mbeanEvalEditor.refresh();
+                }
+            }
+
+            function onMouseUp() {
+                window.removeEventListener("mousemove", onMouseMove);
+                window.removeEventListener("mouseup", onMouseUp);
+            }
+
+            window.addEventListener("mousemove", onMouseMove);
+            window.addEventListener("mouseup", onMouseUp);
+        });
+    }
+
+    function initMBeanEvalEditor() {
+        const textArea = document.getElementById("mbean-eval-editor");
+        if (!textArea) {
+            return;
+        }
+
+        if (window.CodeMirror && window.CodeMirror.fromTextArea) {
+            const editor = window.CodeMirror.fromTextArea(textArea, {
+                mode: "text/x-groovy",
+                theme: "dracula",
+                lineNumbers: true,
+                indentUnit: 4,
+                tabSize: 4,
+                viewportMargin: Infinity
+            });
+            editor.setValue(state.mbeanEvalExpression || "bean.toString()");
+            editor.on("change", function (instance) {
+                state.mbeanEvalExpression = instance.getValue();
+            });
+            state.mbeanEvalEditor = editor;
+            setTimeout(function () {
+                editor.refresh();
+            }, 0);
+        } else {
+            textArea.value = state.mbeanEvalExpression || "bean.toString()";
+            textArea.addEventListener("input", function () {
+                state.mbeanEvalExpression = textArea.value;
+            });
+            state.mbeanEvalEditor = null;
+        }
+    }
+
+    function getMBeanEvalExpression() {
+        if (state.mbeanEvalEditor && typeof state.mbeanEvalEditor.getValue === "function") {
+            return state.mbeanEvalEditor.getValue();
+        }
+        const textArea = document.getElementById("mbean-eval-editor");
+        return textArea ? textArea.value : state.mbeanEvalExpression;
+    }
+
+    function setMBeanEvalResult(text) {
+        state.mbeanEvalResult = text == null ? "" : String(text);
+        const resultNode = document.getElementById("mbean-eval-result");
+        if (resultNode) {
+            resultNode.textContent = state.mbeanEvalResult;
+        }
+    }
+
+    async function runMBeanExpression() {
+        if (!state.selectedMBean) {
+            setMBeanEvalResult("Select an MBean first.");
+            return;
+        }
+        const expression = getMBeanEvalExpression();
+        state.mbeanEvalExpression = expression;
+        if (!expression || !expression.trim()) {
+            setMBeanEvalResult("Expression is empty.");
+            return;
+        }
+
+        try {
+            const response = await fetchJson("/jmx-console/api/mbeans/" + encodeURIComponent(state.selectedMBean) + "/evaluate", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({expression: expression})
+            });
+            if (response.error) {
+                setMBeanEvalResult("Error: " + response.error);
+            } else {
+                setMBeanEvalResult(response.result == null ? "null" : response.result);
+            }
+        } catch (error) {
+            setMBeanEvalResult("Error: " + error.message);
+        }
+    }
+
 
     async function loadMBeanDetails(objectName) {
         const details = await fetchJson("/jmx-console/api/mbeans/" + encodeURIComponent(objectName));
@@ -511,7 +653,7 @@
 
     function renderAttributesTable(attrs) {
         const wrap = document.createElement("div");
-        wrap.className = "table-scroll";
+        wrap.className = "table-scroll mbean-attributes-wrap";
         const table = document.createElement("table");
         table.className = "mbean-attributes-table";
         table.innerHTML = "<thead><tr><th>Name</th><th>Type</th><th>Value</th><th>Writable</th></tr></thead>";

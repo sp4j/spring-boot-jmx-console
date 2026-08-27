@@ -1,5 +1,9 @@
 package io.github.sp4j.jmxconsole.service;
 
+import groovy.lang.Binding;
+import groovy.lang.GroovyShell;
+import groovy.lang.GroovyObjectSupport;
+import groovy.lang.MissingPropertyException;
 import java.lang.management.ClassLoadingMXBean;
 import java.lang.management.CompilationMXBean;
 import java.lang.management.GarbageCollectorMXBean;
@@ -354,6 +358,36 @@ public class JmxConsoleService {
         }
     }
 
+    public Map<String, Object> evaluateMBeanExpression(String encodedObjectName, String expression) {
+        Map<String, Object> result = new LinkedHashMap<String, Object>();
+        String objectName = decode(encodedObjectName);
+        result.put("objectName", objectName);
+        result.put("expression", expression);
+
+        if (expression == null || expression.trim().isEmpty()) {
+            result.put("error", "Expression is empty");
+            return result;
+        }
+
+        try {
+            ObjectName name = new ObjectName(objectName);
+            if (!mBeanServer.isRegistered(name)) {
+                throw new IllegalArgumentException("MBean not found: " + objectName);
+            }
+            Binding binding = new Binding();
+            binding.setVariable("bean", new GroovyBoundMBean(name, mBeanServer));
+            GroovyShell shell = new GroovyShell(binding);
+            Object value = shell.evaluate(expression);
+            Object serializable = toSerializable(value);
+            result.put("value", serializable);
+            result.put("result", serializable == null ? "null" : String.valueOf(serializable));
+        } catch (Exception ex) {
+            String message = ex.getMessage() == null ? ex.toString() : ex.getMessage();
+            result.put("error", message);
+        }
+        return result;
+    }
+
     private List<Map<String, Object>> attributeMetadata(ObjectName name, MBeanAttributeInfo[] infos) {
         List<Map<String, Object>> attributes = new ArrayList<Map<String, Object>>();
         List<String> names = Arrays.stream(infos).map(MBeanAttributeInfo::getName).collect(Collectors.toList());
@@ -598,6 +632,79 @@ public class JmxConsoleService {
 
         public void setSignature(List<String> signature) {
             this.signature = signature;
+        }
+    }
+
+    private static final class GroovyBoundMBean extends GroovyObjectSupport {
+        private final ObjectName objectName;
+        private final MBeanServer server;
+
+        private GroovyBoundMBean(ObjectName objectName, MBeanServer server) {
+            this.objectName = objectName;
+            this.server = server;
+        }
+
+        public String getObjectName() {
+            return objectName.getCanonicalName();
+        }
+
+        @Override
+        public Object getProperty(String property) {
+            if ("class".equals(property)) {
+                return getClass();
+            }
+            if ("metaClass".equals(property)) {
+                return super.getMetaClass();
+            }
+            try {
+                return server.getAttribute(objectName, property);
+            } catch (Exception ex) {
+                throw new MissingPropertyException(property, GroovyBoundMBean.class);
+            }
+        }
+
+        public Object getAttribute(String name) {
+            try {
+                return server.getAttribute(objectName, name);
+            } catch (Exception ex) {
+                throw new IllegalArgumentException("Unable to read attribute " + name + " for " + objectName.getCanonicalName(), ex);
+            }
+        }
+
+        public Object invoke(String operation, Object... args) {
+            try {
+                Object[] actualArgs = args == null ? new Object[0] : args;
+                String[] signature = new String[actualArgs.length];
+                for (int i = 0; i < actualArgs.length; i++) {
+                    Object arg = actualArgs[i];
+                    signature[i] = arg == null ? String.class.getName() : arg.getClass().getName();
+                }
+                return server.invoke(objectName, operation, actualArgs, signature);
+            } catch (Exception ex) {
+                throw new IllegalArgumentException("Unable to invoke operation " + operation + " for " + objectName.getCanonicalName(), ex);
+            }
+        }
+
+        @Override
+        public Object invokeMethod(String name, Object args) {
+            if ("getAttribute".equals(name) || "invoke".equals(name) || "getObjectName".equals(name)) {
+                return super.invokeMethod(name, args);
+            }
+
+            Object[] actualArgs;
+            if (args instanceof Object[]) {
+                actualArgs = (Object[]) args;
+            } else if (args == null) {
+                actualArgs = new Object[0];
+            } else {
+                actualArgs = new Object[]{args};
+            }
+            return invoke(name, actualArgs);
+        }
+
+        @Override
+        public String toString() {
+            return "GroovyBoundMBean(" + objectName.getCanonicalName() + ")";
         }
     }
 }
