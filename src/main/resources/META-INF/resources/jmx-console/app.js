@@ -490,12 +490,12 @@
         const attrsTitle = document.createElement("h4");
         attrsTitle.textContent = "Attributes";
         target.appendChild(attrsTitle);
-        target.appendChild(renderAttributesTable(objectName, details.attributes || []));
+        target.appendChild(renderAttributesTable(details.attributes || []));
 
         const opsTitle = document.createElement("h4");
         opsTitle.textContent = "Operations";
         target.appendChild(opsTitle);
-        target.appendChild(renderOperations(objectName, details.operations || []));
+        target.appendChild(renderOperations(details.operations || []));
 
         const notifications = document.createElement("div");
         notifications.innerHTML = "<h4>Notifications</h4>";
@@ -509,11 +509,12 @@
         target.appendChild(notifications);
     }
 
-    function renderAttributesTable(objectName, attrs) {
+    function renderAttributesTable(attrs) {
         const wrap = document.createElement("div");
         wrap.className = "table-scroll";
         const table = document.createElement("table");
-        table.innerHTML = "<thead><tr><th>Name</th><th>Type</th><th>Value</th><th>Write</th></tr></thead>";
+        table.className = "mbean-attributes-table";
+        table.innerHTML = "<thead><tr><th>Name</th><th>Type</th><th>Value</th><th>Writable</th></tr></thead>";
         const body = document.createElement("tbody");
         attrs.forEach(function (attr) {
             const tr = document.createElement("tr");
@@ -521,25 +522,7 @@
             tr.children[0].textContent = attr.name;
             tr.children[1].textContent = attr.type;
             tr.children[2].textContent = pretty(attr.value);
-            if (attr.writable) {
-                const input = document.createElement("textarea");
-                input.rows = 2;
-                input.value = pretty(attr.value);
-                const save = document.createElement("button");
-                save.textContent = "Set";
-                save.addEventListener("click", async function () {
-                    await fetchJson("/jmx-console/api/mbeans/" + encodeURIComponent(objectName) + "/attributes/" + encodeURIComponent(attr.name), {
-                        method: "POST",
-                        headers: {"Content-Type": "application/json"},
-                        body: JSON.stringify({value: parseMaybeJson(input.value), type: attr.type})
-                    });
-                    await loadMBeanDetails(objectName);
-                });
-                tr.children[3].appendChild(input);
-                tr.children[3].appendChild(save);
-            } else {
-                tr.children[3].textContent = "-";
-            }
+            tr.children[3].innerHTML = attr.writable ? "&#10003;" : "&ndash;";
             body.appendChild(tr);
         });
         table.appendChild(body);
@@ -547,7 +530,7 @@
         return wrap;
     }
 
-    function renderOperations(objectName, operations) {
+    function renderOperations(operations) {
         const wrap = document.createElement("div");
         operations.forEach(function (op) {
             const box = document.createElement("div");
@@ -557,36 +540,6 @@
                 return p.type + " " + p.name;
             }).join(", ");
             box.innerHTML = "<div class='mono'>" + escapeHtml(op.returnType + " " + op.name + "(" + signature + ")") + "</div>";
-
-            const argInputs = [];
-            (op.parameters || []).forEach(function (param) {
-                const rowBox = document.createElement("div");
-                rowBox.className = "actions";
-                const label = document.createElement("span");
-                label.className = "mono";
-                label.textContent = param.name + " (" + param.type + ")";
-                const input = document.createElement("input");
-                rowBox.appendChild(label);
-                rowBox.appendChild(input);
-                box.appendChild(rowBox);
-                argInputs.push({input: input, type: param.type});
-            });
-
-            const invoke = document.createElement("button");
-            invoke.textContent = "Invoke";
-            const result = document.createElement("pre");
-            invoke.addEventListener("click", async function () {
-                const args = argInputs.map(function (a) { return parseMaybeJson(a.input.value); });
-                const signatureTypes = argInputs.map(function (a) { return a.type; });
-                const response = await fetchJson("/jmx-console/api/mbeans/" + encodeURIComponent(objectName) + "/operations/" + encodeURIComponent(op.name), {
-                    method: "POST",
-                    headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({arguments: args, signature: signatureTypes})
-                });
-                result.textContent = pretty(response.value);
-            });
-            box.appendChild(invoke);
-            box.appendChild(result);
             wrap.appendChild(box);
         });
         return wrap;

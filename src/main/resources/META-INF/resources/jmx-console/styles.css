@@ -297,6 +297,13 @@ tbody tr.thread-row-selected {
     z-index: 2;
 }
 
+.mbean-attributes-table th:nth-child(1),
+.mbean-attributes-table td:nth-child(1),
+.mbean-attributes-table th:nth-child(2),
+.mbean-attributes-table td:nth-child(2) {
+    white-space: nowrap;
+}
+
 .mono,
 pre {
     margin: 0;
@@ -371,6 +378,10 @@ pre {
 .mbeans-right {
     flex: 1;
     min-width: 320px;
+}
+
+#mbean-details .panel {
+    margin-bottom: 8px;
 }
 
 .mbeans-splitter {
