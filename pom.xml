@@ -5,11 +5,11 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>io.github.sp4j</groupId>
-    <artifactId>spring-boot-jmx-console-starter</artifactId>
+    <artifactId>spring-boot-jmx-console</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>jar</packaging>
 
-    <name>spring-boot-jmx-console-starter</name>
+    <name>spring-boot-jmx-console</name>
     <description>Spring Boot starter with embedded web JMX console UI</description>
 
     <properties>
