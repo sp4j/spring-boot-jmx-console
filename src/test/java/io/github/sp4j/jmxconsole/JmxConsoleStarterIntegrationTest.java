@@ -31,6 +31,10 @@ class JmxConsoleStarterIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("JMX Console")));
 
+        mockMvc.perform(get("/jmx-console/overview"))
+                .andExpect(status().isOk())
+                .andExpect(forwardedUrl("/jmx-console/index.html"));
+
         mockMvc.perform(get("/jmx-console/styles.css"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(".app")));
@@ -66,6 +70,14 @@ class JmxConsoleStarterIntegrationTest {
         mockMvc.perform(get("/jmx-console/api/threads"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.threads").isArray());
+    }
+
+    @Test
+    void shouldExposeVmSummaryProperties() throws Exception {
+        mockMvc.perform(get("/jmx-console/api/vm-summary"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.environmentVariables").isMap())
+                .andExpect(jsonPath("$.springProperties").isMap());
     }
 }
 

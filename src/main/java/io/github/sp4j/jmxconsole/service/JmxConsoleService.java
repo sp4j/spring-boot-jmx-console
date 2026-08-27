@@ -44,6 +44,15 @@ public class JmxConsoleService {
     private final ClassLoadingMXBean classLoadingMXBean = ManagementFactory.getClassLoadingMXBean();
     private final OperatingSystemMXBean operatingSystemMXBean = ManagementFactory.getOperatingSystemMXBean();
     private final CompilationMXBean compilationMXBean = ManagementFactory.getCompilationMXBean();
+    private final Map<String, String> springProperties;
+
+    public JmxConsoleService() {
+        this(Collections.<String, String>emptyMap());
+    }
+
+    public JmxConsoleService(Map<String, String> springProperties) {
+        this.springProperties = new TreeMap<String, String>(springProperties == null ? Collections.<String, String>emptyMap() : springProperties);
+    }
 
     public Map<String, Object> overview() {
         Map<String, Object> result = new LinkedHashMap<String, Object>();
@@ -229,6 +238,8 @@ public class JmxConsoleService {
 
         Map<String, String> props = new TreeMap<String, String>(runtimeMXBean.getSystemProperties());
         result.put("systemProperties", props);
+        result.put("environmentVariables", new TreeMap<String, String>(System.getenv()));
+        result.put("springProperties", new TreeMap<String, String>(springProperties));
         return result;
     }
 

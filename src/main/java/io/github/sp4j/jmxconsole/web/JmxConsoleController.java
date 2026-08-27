@@ -15,5 +15,17 @@ public class JmxConsoleController {
     public String redirectToIndexWithSlash() {
         return "forward:/jmx-console/index.html";
     }
+
+    @GetMapping({
+            "/jmx-console/overview",
+            "/jmx-console/memory",
+            "/jmx-console/threads",
+            "/jmx-console/classes",
+            "/jmx-console/vm-summary",
+            "/jmx-console/mbeans"
+    })
+    public String redirectTabToIndex() {
+        return "forward:/jmx-console/index.html";
+    }
 }
 

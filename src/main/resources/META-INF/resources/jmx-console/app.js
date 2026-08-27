@@ -4,6 +4,7 @@
     const historySelect = document.getElementById("history-length");
     const connectionStatus = document.getElementById("connection-status");
     const lastUpdate = document.getElementById("last-update");
+    const tabNames = ["overview", "memory", "threads", "classes", "vm-summary", "mbeans"];
 
     const state = {
         activeTab: "overview",
@@ -29,7 +30,11 @@
         if (!button) {
             return;
         }
-        setActiveTab(button.dataset.tab);
+        setActiveTab(button.dataset.tab, {updateHistory: true});
+    });
+
+    window.addEventListener("popstate", function () {
+        setActiveTab(resolveTabFromLocation(), {updateHistory: false});
     });
 
     refreshButton.addEventListener("click", function () {
@@ -45,15 +50,42 @@
         renderActiveTab();
     });
 
-    function setActiveTab(tabName) {
-        state.activeTab = tabName;
+    function setActiveTab(tabName, options) {
+        const tab = tabNames.indexOf(tabName) >= 0 ? tabName : "overview";
+        const updateHistory = !options || options.updateHistory !== false;
+        state.activeTab = tab;
         document.querySelectorAll("#tabs button").forEach(function (btn) {
-            btn.classList.toggle("active", btn.dataset.tab === tabName);
+            btn.classList.toggle("active", btn.dataset.tab === tab);
         });
         document.querySelectorAll(".tab-panel").forEach(function (panel) {
-            panel.classList.toggle("active", panel.id === "tab-" + tabName);
+            panel.classList.toggle("active", panel.id === "tab-" + tab);
         });
+        if (updateHistory) {
+            updateLocationForTab(tab);
+        }
         renderActiveTab();
+    }
+
+    function updateLocationForTab(tabName) {
+        const targetPath = "/jmx-console/" + tabName;
+        if (window.location.pathname !== targetPath) {
+            window.history.pushState({tab: tabName}, "", targetPath);
+        }
+    }
+
+    function resolveTabFromLocation() {
+        const prefix = "/jmx-console/";
+        const path = window.location.pathname;
+        if (path === "/jmx-console" || path === "/jmx-console/" || path === "/jmx-console/index.html") {
+            return "overview";
+        }
+        if (path.indexOf(prefix) === 0) {
+            const slug = path.substring(prefix.length);
+            if (tabNames.indexOf(slug) >= 0) {
+                return slug;
+            }
+        }
+        return "overview";
     }
 
     async function renderActiveTab() {
@@ -296,6 +328,16 @@
         lines.push("System Properties:");
         Object.keys(data.systemProperties || {}).forEach(function (key) {
             lines.push("  " + key + "=" + data.systemProperties[key]);
+        });
+        lines.push("");
+        lines.push("Environment variables:");
+        Object.keys(data.environmentVariables || {}).forEach(function (key) {
+            lines.push("  " + key + "=" + data.environmentVariables[key]);
+        });
+        lines.push("");
+        lines.push("Spring Properties:");
+        Object.keys(data.springProperties || {}).forEach(function (key) {
+            lines.push("  " + key + "=" + data.springProperties[key]);
         });
 
         const panel = document.getElementById("tab-vm-summary");
@@ -759,6 +801,6 @@
         return escapeHtml(value).replace(/`/g, "");
     }
 
-    setActiveTab("overview");
+    setActiveTab(resolveTabFromLocation(), {updateHistory: false});
 })();
 
