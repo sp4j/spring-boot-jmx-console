@@ -17,6 +17,8 @@ import java.lang.management.ThreadInfo;
 import java.lang.management.ThreadMXBean;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -29,6 +31,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import javax.management.Attribute;
 import javax.management.AttributeList;
 import javax.management.DynamicMBean;
@@ -187,6 +191,78 @@ public class JmxConsoleService {
             row.put("userTimeNs", threadMXBean.getThreadUserTime(threadId));
         }
         return row;
+    }
+
+    public byte[] threadDumpZip(long threadId) {
+        ThreadInfo info = threadMXBean.getThreadInfo(threadId, Integer.MAX_VALUE);
+        if (info == null) {
+            throw new IllegalArgumentException("Thread not found: " + threadId);
+        }
+        String dumpText = buildThreadDumpText(info);
+        String entryName = sanitizeFileName(info.getThreadName()) + ".thread-dump.txt";
+        try {
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            ZipOutputStream zos = new ZipOutputStream(baos);
+            zos.putNextEntry(new ZipEntry(entryName));
+            zos.write(dumpText.getBytes(StandardCharsets.UTF_8));
+            zos.closeEntry();
+            zos.close();
+            return baos.toByteArray();
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to create thread dump zip", e);
+        }
+    }
+
+    private String buildThreadDumpText(ThreadInfo info) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Thread Dump\n");
+        sb.append("Generated: ").append(new Date()).append("\n\n");
+        sb.append("\"").append(info.getThreadName()).append("\"");
+        if (info.isDaemon()) sb.append(" daemon");
+        sb.append(" prio=0 tid=").append(info.getThreadId()).append("\n");
+        sb.append("   java.lang.Thread.State: ").append(info.getThreadState()).append("\n");
+        if (info.getBlockedCount() > 0 || info.getWaitedCount() > 0) {
+            sb.append("   Blocked: ").append(info.getBlockedCount())
+              .append("  Blocked time: ").append(info.getBlockedTime()).append(" ms\n");
+            sb.append("   Waited:  ").append(info.getWaitedCount())
+              .append("  Waited time:  ").append(info.getWaitedTime()).append(" ms\n");
+        }
+        if (info.getLockName() != null) {
+            sb.append("   Waiting on: ").append(info.getLockName()).append("\n");
+        }
+        if (info.getLockOwnerName() != null) {
+            sb.append("   Lock owned by: \"").append(info.getLockOwnerName())
+              .append("\" id=").append(info.getLockOwnerId()).append("\n");
+        }
+        if (info.isInNative()) sb.append("   (in native)\n");
+        if (info.isSuspended()) sb.append("   (suspended)\n");
+        if (threadMXBean.isThreadCpuTimeSupported()) {
+            long cpuNs = threadMXBean.getThreadCpuTime(info.getThreadId());
+            long userNs = threadMXBean.getThreadUserTime(info.getThreadId());
+            if (cpuNs >= 0) {
+                sb.append("   CPU: ").append(cpuNs / 1_000_000).append(" ms")
+                  .append("  User: ").append(userNs / 1_000_000).append(" ms\n");
+            }
+        }
+        sb.append("\n   Stack trace:\n");
+        for (StackTraceElement element : info.getStackTrace()) {
+            sb.append("      at ").append(element).append("\n");
+        }
+        // Locked monitors / synchronizers
+        for (java.lang.management.MonitorInfo monitor : info.getLockedMonitors()) {
+            sb.append("\n   Locked monitor: ").append(monitor.getClassName())
+              .append("@").append(Integer.toHexString(monitor.getIdentityHashCode()))
+              .append(" (depth=").append(monitor.getLockedStackDepth()).append(")\n");
+        }
+        for (java.lang.management.LockInfo sync : info.getLockedSynchronizers()) {
+            sb.append("   Locked synchronizer: ").append(sync.getClassName())
+              .append("@").append(Integer.toHexString(sync.getIdentityHashCode())).append("\n");
+        }
+        return sb.toString();
+    }
+
+    private static String sanitizeFileName(String name) {
+        return name.replaceAll("[^a-zA-Z0-9._-]", "_");
     }
 
     public Map<String, Object> classesInfo() {

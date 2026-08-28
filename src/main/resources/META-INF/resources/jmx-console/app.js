@@ -299,7 +299,7 @@
             "</tr></thead><tbody id='threads-table-body'></tbody></table></div>" +
             "</div>" +
             "<div class='panel'>" +
-            "<h3>Thread Inspector</h3>" +
+            "<h3 class='threads-inspector-header'>Thread Inspector</h3>" +
             "<div id='thread-detail' class='thread-detail mono'>Select a thread.</div>" +
             "</div>" +
             "</div>";
@@ -353,6 +353,29 @@
             (thread.stackTrace || []).map(function (line) {
                 return "  at " + line;
             }).join("\n");
+
+        // Thread Dump button
+        const inspector = document.querySelector(".threads-inspector-header");
+        if (inspector) {
+            let btn = document.getElementById("thread-dump-btn");
+            if (!btn) {
+                btn = document.createElement("button");
+                btn.id = "thread-dump-btn";
+                btn.type = "button";
+                btn.textContent = "Thread Dump";
+                btn.style.marginLeft = "12px";
+                inspector.appendChild(btn);
+            }
+            btn.onclick = function () {
+                const url = "/jmx-console/api/threads/" + thread.id + "/dump";
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "";
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            };
+        }
     }
 
     async function renderClasses() {

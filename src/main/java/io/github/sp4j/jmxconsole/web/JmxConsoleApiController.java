@@ -4,6 +4,8 @@ import io.github.sp4j.jmxconsole.service.JmxConsoleService;
 import io.github.sp4j.jmxconsole.service.JmxConsoleService.AttributeWriteRequest;
 import io.github.sp4j.jmxconsole.service.JmxConsoleService.OperationInvokeRequest;
 import java.util.Map;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -45,6 +47,18 @@ public class JmxConsoleApiController {
     @GetMapping("/threads/{threadId}")
     public Map<String, Object> threadDetails(@PathVariable("threadId") long threadId) {
         return service.threadDetails(threadId);
+    }
+
+    @GetMapping("/threads/{threadId}/dump")
+    public ResponseEntity<byte[]> threadDump(@PathVariable("threadId") long threadId) {
+        Map<String, Object> info = service.threadDetails(threadId);
+        String name = info.get("name") != null ? String.valueOf(info.get("name")) : "thread-" + threadId;
+        String filename = name.replaceAll("[^a-zA-Z0-9._-]", "_") + ".thread-dump.txt.zip";
+        byte[] zip = service.threadDumpZip(threadId);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .contentType(MediaType.parseMediaType("application/zip"))
+                .body(zip);
     }
 
     @GetMapping("/classes")
