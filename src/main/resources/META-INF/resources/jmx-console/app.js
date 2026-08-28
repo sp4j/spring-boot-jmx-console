@@ -16,6 +16,8 @@
         mbeans: null,
         mbeansPaneWidthPx: null,
         mbeansDetailsHeightPx: null,
+        mbeansDetailsRatio: 0.6,
+        mbeansRightResizeHandler: null,
         mbeanEvalExpression: "bean.toString()",
         mbeanEvalResult: "-",
         mbeanEvalEditor: null,
@@ -507,29 +509,51 @@
             return;
         }
 
-        if (state.mbeansDetailsHeightPx) {
-            detailsPane.style.flex = "0 0 " + state.mbeansDetailsHeightPx + "px";
-        } else {
-            const defaultHeight = Math.max(180, Math.round(rightLayout.clientHeight * 0.6));
-            state.mbeansDetailsHeightPx = defaultHeight;
-            detailsPane.style.flex = "0 0 " + defaultHeight + "px";
+        const minTop = 120;
+        const minBottom = 72;
+
+        function clampTopHeight(desiredTop, layoutHeight) {
+            const maxTop = Math.max(minTop, layoutHeight - minBottom - splitter.offsetHeight);
+            return Math.min(Math.max(desiredTop, minTop), maxTop);
         }
+
+        function applyTopHeight(px) {
+            const layoutHeight = rightLayout.clientHeight;
+            if (layoutHeight <= 0) {
+                return;
+            }
+            const next = clampTopHeight(Math.round(px), layoutHeight);
+            state.mbeansDetailsHeightPx = next;
+            state.mbeansDetailsRatio = next / layoutHeight;
+            detailsPane.style.flex = "0 0 " + next + "px";
+            if (state.mbeanEvalEditor && typeof state.mbeanEvalEditor.refresh === "function") {
+                state.mbeanEvalEditor.refresh();
+            }
+        }
+
+        if (state.mbeansDetailsHeightPx) {
+            applyTopHeight(state.mbeansDetailsHeightPx);
+        } else {
+            const ratio = state.mbeansDetailsRatio || 0.6;
+            applyTopHeight(rightLayout.clientHeight * ratio);
+        }
+
+        if (state.mbeansRightResizeHandler) {
+            window.removeEventListener("resize", state.mbeansRightResizeHandler);
+        }
+        state.mbeansRightResizeHandler = function () {
+            const ratio = state.mbeansDetailsRatio || 0.6;
+            applyTopHeight(rightLayout.clientHeight * ratio);
+        };
+        window.addEventListener("resize", state.mbeansRightResizeHandler);
 
         splitter.addEventListener("mousedown", function (event) {
             event.preventDefault();
             const layoutRect = rightLayout.getBoundingClientRect();
-            const minTop = 180;
-            const minBottom = 180;
 
             function onMouseMove(moveEvent) {
-                const maxTop = Math.max(minTop, layoutRect.height - minBottom - splitter.offsetHeight);
                 const desired = moveEvent.clientY - layoutRect.top;
-                const next = Math.min(Math.max(desired, minTop), maxTop);
-                state.mbeansDetailsHeightPx = Math.round(next);
-                detailsPane.style.flex = "0 0 " + state.mbeansDetailsHeightPx + "px";
-                if (state.mbeanEvalEditor && typeof state.mbeanEvalEditor.refresh === "function") {
-                    state.mbeanEvalEditor.refresh();
-                }
+                applyTopHeight(Math.min(Math.max(desired, minTop), layoutRect.height - minBottom - splitter.offsetHeight));
             }
 
             function onMouseUp() {
@@ -629,26 +653,35 @@
         header.textContent = details.objectName + "\n" + details.className;
         target.appendChild(header);
 
-        const attrsTitle = document.createElement("h4");
-        attrsTitle.textContent = "Attributes";
-        target.appendChild(attrsTitle);
-        target.appendChild(renderAttributesTable(details.attributes || []));
+        const attributes = details.attributes || [];
+        if (attributes.length > 0) {
+            const attrsTitle = document.createElement("h4");
+            attrsTitle.textContent = "Attributes";
+            target.appendChild(attrsTitle);
+            target.appendChild(renderAttributesTable(attributes));
+        }
 
-        const opsTitle = document.createElement("h4");
-        opsTitle.textContent = "Operations";
-        target.appendChild(opsTitle);
-        target.appendChild(renderOperations(details.operations || []));
+        const operations = details.operations || [];
+        if (operations.length > 0) {
+            const opsTitle = document.createElement("h4");
+            opsTitle.textContent = "Operations";
+            target.appendChild(opsTitle);
+            target.appendChild(renderOperations(operations));
+        }
 
-        const notifications = document.createElement("div");
-        notifications.innerHTML = "<h4>Notifications</h4>";
-        const notifTable = document.createElement("table");
-        notifTable.innerHTML = "<thead><tr><th>Name</th><th>Description</th><th>Types</th></tr></thead><tbody>" +
-            (details.notifications || []).map(function (n) {
-                return "<tr><td>" + escapeHtml(n.name) + "</td><td>" + escapeHtml(n.description) + "</td><td>" + escapeHtml((n.notifTypes || []).join(", ")) + "</td></tr>";
-            }).join("") +
-            "</tbody>";
-        notifications.appendChild(notifTable);
-        target.appendChild(notifications);
+        const notificationsList = details.notifications || [];
+        if (notificationsList.length > 0) {
+            const notifications = document.createElement("div");
+            notifications.innerHTML = "<h4>Notifications</h4>";
+            const notifTable = document.createElement("table");
+            notifTable.innerHTML = "<thead><tr><th>Name</th><th>Description</th><th>Types</th></tr></thead><tbody>" +
+                notificationsList.map(function (n) {
+                    return "<tr><td>" + escapeHtml(n.name) + "</td><td>" + escapeHtml(n.description) + "</td><td>" + escapeHtml((n.notifTypes || []).join(", ")) + "</td></tr>";
+                }).join("") +
+                "</tbody>";
+            notifications.appendChild(notifTable);
+            target.appendChild(notifications);
+        }
     }
 
     function renderAttributesTable(attrs) {

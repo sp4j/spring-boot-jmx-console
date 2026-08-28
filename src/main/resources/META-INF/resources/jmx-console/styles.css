@@ -419,7 +419,7 @@ pre {
     display: flex;
     flex-direction: column;
     flex: 1;
-    min-height: 180px;
+    min-height: 0;
 }
 
 .mbeans-eval-toolbar {
@@ -431,7 +431,7 @@ pre {
 
 .mbeans-eval-editor-wrap {
     flex: 1;
-    min-height: 140px;
+    min-height: 24px;
     border: 1px solid #313244;
     background: #1e1f22;
 }
