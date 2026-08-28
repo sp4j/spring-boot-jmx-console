@@ -10,6 +10,7 @@
         activeTab: "overview",
         maxHistoryPoints: Number(historySelect.value),
         selectedThreadId: null,
+        selectedThreadName: null,
         threadsSort: {key: "cpuTimeNs", direction: "desc"},
         memorySort: {key: "used", direction: "desc"},
         selectedMBean: null,
@@ -42,6 +43,7 @@
 
     window.addEventListener("popstate", function () {
         state.selectedMBean = resolveMBeanFromLocation();
+        state.selectedThreadName = resolveThreadFromLocation();
         setActiveTab(resolveTabFromLocation(), {updateHistory: false});
     });
 
@@ -68,6 +70,13 @@
                 state.selectedMBean = locationBean;
             }
         }
+        if (tab === "threads") {
+            const locationThread = resolveThreadFromLocation();
+            if (locationThread) {
+                state.selectedThreadName = locationThread;
+                state.selectedThreadId = null;
+            }
+        }
         document.querySelectorAll("#tabs button").forEach(function (btn) {
             btn.classList.toggle("active", btn.dataset.tab === tab);
         });
@@ -81,9 +90,22 @@
     }
 
     function updateLocationForTab(tabName) {
-        const targetUrl = buildLocationForTab(tabName);
+        let targetUrl = "/jmx-console/" + tabName;
+        if (tabName === "mbeans" && state.selectedMBean) {
+            targetUrl += "?bean=" + encodeURIComponent(state.selectedMBean);
+        } else if (tabName === "threads" && state.selectedThreadName) {
+            targetUrl += "?thread=" + encodeURIComponent(state.selectedThreadName);
+        }
         if (window.location.pathname + window.location.search !== targetUrl) {
-            window.history.pushState({tab: tabName, bean: state.selectedMBean || null}, "", targetUrl);
+            window.history.pushState({tab: tabName}, "", targetUrl);
+        }
+    }
+
+    function updateLocationForThread(threadName) {
+        state.selectedThreadName = threadName;
+        const targetUrl = "/jmx-console/threads?thread=" + encodeURIComponent(threadName);
+        if (window.location.pathname + window.location.search !== targetUrl) {
+            window.history.pushState({tab: "threads", thread: threadName}, "", targetUrl);
         }
     }
 
@@ -122,6 +144,12 @@
         const params = new URLSearchParams(window.location.search || "");
         const bean = params.get("bean");
         return bean ? bean : null;
+    }
+
+    function resolveThreadFromLocation() {
+        const params = new URLSearchParams(window.location.search || "");
+        const thread = params.get("thread");
+        return thread ? thread : null;
     }
 
     async function renderActiveTab() {
@@ -245,8 +273,17 @@
         pushPoint(state.history.threadCount, data.threadCount);
 
         const threads = sortItems((data.threads || []).slice(), state.threadsSort, threadSortValue);
+
+        // Resolve selectedThreadId from URL-provided name
+        if (state.selectedThreadName && state.selectedThreadId == null) {
+            const found = threads.find(function (t) { return t.name === state.selectedThreadName; });
+            if (found) {
+                state.selectedThreadId = found.id;
+            }
+        }
         if (state.selectedThreadId == null && threads.length) {
             state.selectedThreadId = threads[0].id;
+            state.selectedThreadName = threads[0].name;
         }
 
         const panel = document.getElementById("tab-threads");
@@ -281,6 +318,8 @@
             }
             tr.addEventListener("click", async function () {
                 state.selectedThreadId = thread.id;
+                state.selectedThreadName = thread.name;
+                updateLocationForThread(thread.name);
                 body.querySelectorAll("tr").forEach(function (rowEl) {
                     rowEl.classList.remove("thread-row-selected");
                 });
