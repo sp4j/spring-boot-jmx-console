@@ -363,7 +363,6 @@
                 btn.id = "thread-dump-btn";
                 btn.type = "button";
                 btn.textContent = "Thread Dump";
-                btn.style.marginLeft = "12px";
                 inspector.appendChild(btn);
             }
             btn.onclick = function () {

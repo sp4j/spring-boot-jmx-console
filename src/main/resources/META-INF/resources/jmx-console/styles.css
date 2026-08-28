@@ -527,7 +527,7 @@ pre {
 .threads-inspector-header {
     display: flex;
     align-items: center;
-    gap: 0;
+    justify-content: space-between;
     margin: 0 0 8px 0;
 }
 
