@@ -1,17 +1,31 @@
 # spring-boot-jmx-console
 
-Spring Boot starter that adds a built-in JMX web console at `/jmx-console`.
+`spring-boot-jmx-console` is a **zero-config Spring Boot component** that adds a built-in web console at `/jmx-console` and connects directly to the **current JVM**.
 
-Supports Spring Boot 2.x and 3.x auto-configuration.
+It provides a JConsole-like monitoring experience inside your application UI, without opening remote JMX ports, running desktop tools, or setting up extra agents.
 
-## What it provides
+## Why use it
 
-- UI tabs mirroring JConsole flow: Overview, Memory, Threads, Classes, VM Summary, MBeans.
-- Live charts for memory, CPU, threads, and class loading trends.
-- MBeans tree browser with attribute editing and operation invocation panels.
-- No connection dialogs: it always connects to the current application JVM.
-- JSON API under `/jmx-console/api/**` for runtime metrics and MBean browsing/invocation.
+- Replaces the day-to-day observability flow of JConsole with a browser UI in your app.
+- Zero config: add dependency and open `/jmx-console`.
+- Works great in cloud/Kubernetes environments where desktop JMX access is hard or blocked.
+- Useful for quick production diagnostics through secured app endpoints.
+- Supports Spring Boot 2.x and 3.x auto-configuration.
+
+## Features
+
+- Tabs similar to JConsole: `Overview`, `Memory`, `Threads`, `Classes`, `VM Summary`, `MBeans`.
+- Runtime charts for memory, CPU, thread count, and class loading.
+- Thread inspector with per-thread details and downloadable thread dump (`.zip`).
+- MBeans browser with attribute/operation metadata and expression evaluation.
+- Built-in JSON API under `/jmx-console/api/**`.
 - Java 8+ compatibility.
+
+## Screenshots
+
+![JMX Console Overview](docs/images/jmx-console-overview.png)
+
+![JMX Console MBeans](docs/images/jmx-console-mbeans.png)
 
 ## Quick start
 
@@ -25,11 +39,11 @@ Add dependency:
 </dependency>
 ```
 
-Run your Spring Boot app and open:
+Run your app and open:
 
 - `http://localhost:8080/jmx-console`
 
-If you consume a local `-SNAPSHOT`, install this module first:
+If using local `-SNAPSHOT`:
 
 ```bash
 mvn clean install
@@ -43,7 +57,7 @@ Run tests:
 mvn test
 ```
 
-Run a test app for manual checks:
+Run test app:
 
 ```bash
 mvn -DskipTests spring-boot:run -Dspring-boot.run.main-class=io.github.sp4j.jmxconsole.test.TestApplication
@@ -51,10 +65,10 @@ mvn -DskipTests spring-boot:run -Dspring-boot.run.main-class=io.github.sp4j.jmxc
 
 Then open `http://localhost:8080/jmx-console`.
 
-## Notes
+## Security note
 
-- This project surfaces JMX runtime and MBean data from `ManagementFactory.getPlatformMBeanServer()`.
-- Runtime actions available from UI/API include `Perform GC` and class loading verbose toggle.
-- Some MBean attributes and operations may require argument type hints (supported by API payload fields).
-- If your host app uses Spring Security, allow `/jmx-console/**` and `/jmx-console/api/**`.
+If your application uses Spring Security, allow access to:
+
+- `/jmx-console/**`
+- `/jmx-console/api/**`
 

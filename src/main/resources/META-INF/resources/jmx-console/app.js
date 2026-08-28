@@ -775,7 +775,18 @@
             const signature = (op.parameters || []).map(function (p) {
                 return p.type + " " + p.name;
             }).join(", ");
-            box.innerHTML = "<div class='mono'>" + escapeHtml(op.returnType + " " + op.name + "(" + signature + ")") + "</div>";
+            const signatureNode = document.createElement("div");
+            signatureNode.className = "mono";
+            signatureNode.textContent = op.returnType + " " + op.name + "(" + signature + ")";
+            box.appendChild(signatureNode);
+
+            const description = op.description == null ? "" : String(op.description).trim();
+            if (description) {
+                const descriptionNode = document.createElement("div");
+                descriptionNode.className = "muted";
+                descriptionNode.textContent = description;
+                box.appendChild(descriptionNode);
+            }
             wrap.appendChild(box);
         });
         return wrap;
